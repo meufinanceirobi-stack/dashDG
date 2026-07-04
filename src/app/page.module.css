@@ -153,17 +153,26 @@
   font-weight: 600;
 }
 
-.rowPositive .value {
+.rowPositive .value, .rowPositive .valueCell {
   color: var(--positive-color);
 }
 
-.rowNegative .value {
+.rowNegative .value, .rowNegative .valueCell {
   color: var(--negative-color);
 }
 
-.value {
+.value, .valueCell {
   text-align: right;
   font-variant-numeric: tabular-nums;
+  width: 140px;
+}
+
+.percentCell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  width: 100px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
 }
 
 .progressBar {

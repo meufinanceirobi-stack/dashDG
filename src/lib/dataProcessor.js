@@ -175,6 +175,7 @@ export const processData = (rawData, dateRange = { start: null, end: null }) => 
   const outflowsByClass = {};
   const outflowsByDetail = {};
   const inflowsByDetail = {};
+  const faturamentoByConta = {};
 
   processedLancamentos.forEach(l => {
     const isEntrada = l.Classificação?.toLowerCase().includes('faturamento') || l.Classificação?.toLowerCase().includes('receita');
@@ -199,6 +200,12 @@ export const processData = (rawData, dateRange = { start: null, end: null }) => 
 
       if (!inflowsByDetail[d]) inflowsByDetail[d] = 0;
       inflowsByDetail[d] += l.ValorFloat;
+
+      if (l.Classificação === "Faturamento Bruto") {
+        const conta = l.Conta || "Outros";
+        if (!faturamentoByConta[conta]) faturamentoByConta[conta] = 0;
+        faturamentoByConta[conta] += l.ValorFloat;
+      }
     } else {
       cashFlowMap[dateKey].Saidas += l.ValorFloat;
       cashFlowMap[dateKey].Saldo -= l.ValorFloat;
@@ -234,6 +241,21 @@ export const processData = (rawData, dateRange = { start: null, end: null }) => 
     .map(key => ({ name: key, value: inflowsByDetail[key] }))
     .sort((a, b) => b.value - a.value);
 
+  const faturamentoByContaSorted = Object.keys(faturamentoByConta)
+    .map(key => ({ name: key, value: faturamentoByConta[key] }))
+    .sort((a, b) => b.value - a.value);
+
+  let faturamentoByContaData = [];
+  if (faturamentoByContaSorted.length > 10) {
+    faturamentoByContaData = faturamentoByContaSorted.slice(0, 10);
+    const outrosTotal = faturamentoByContaSorted.slice(10).reduce((acc, curr) => acc + curr.value, 0);
+    if (outrosTotal > 0) {
+      faturamentoByContaData.push({ name: 'Outros', value: outrosTotal });
+    }
+  } else {
+    faturamentoByContaData = faturamentoByContaSorted;
+  }
+
   return {
     kpis,
     dreWaterfall,
@@ -246,6 +268,7 @@ export const processData = (rawData, dateRange = { start: null, end: null }) => 
     cashFlowData,
     outflowsByClassData,
     outflowsByDetailData,
-    inflowsByDetailData
+    inflowsByDetailData,
+    faturamentoByContaData
   };
 };

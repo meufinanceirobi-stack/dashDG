@@ -8,8 +8,7 @@ import {
   DollarSign, 
   Activity, 
   PieChart as PieChartIcon, 
-  BarChart3, 
-  Scissors,
+  BarChart3,
   Calendar,
   RefreshCw,
   LayoutDashboard,
@@ -21,7 +20,7 @@ import {
   Minimize2
 } from 'lucide-react';
 import { 
-  BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie, Legend, CartesianGrid 
+  BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, CartesianGrid 
 } from 'recharts';
 
 const formatCurrency = (value) => {
@@ -104,13 +103,9 @@ export default function Dashboard() {
     cashFlowData, 
     outflowsByClassData, 
     outflowsByDetailData,
-    inflowsByDetailData
+    inflowsByDetailData,
+    faturamentoByContaData
   } = data;
-
-  const pieData = [
-    { name: 'Serviços', value: cursosVsServicos.servicos.total, color: 'var(--accent-purple)' },
-    { name: 'Cursos', value: cursosVsServicos.cursos.total, color: 'var(--accent-gold)' }
-  ];
 
   const clearFilter = () => {
     setDateRange({ start: '', end: '' });
@@ -250,6 +245,7 @@ export default function Dashboard() {
                       <tr>
                         <th>Descrição da Conta</th>
                         <th style={{ textAlign: 'right' }}>Valor</th>
+                        <th style={{ textAlign: 'right', color: 'var(--text-secondary)' }}>% Fat. Bruto</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -262,6 +258,9 @@ export default function Dashboard() {
                         const displayValue = row.IsNegative && !row.IsSubtotal ? -row.Valor : row.Valor;
                         const hasSubgroups = row.Subgrupos && row.Subgrupos.length > 0;
                         const isExpanded = expandedRows[idx];
+
+                        const fatBruto = kpis.FaturamentoBruto || 0;
+                        const rowPct = fatBruto !== 0 ? (Math.abs(row.Valor) / fatBruto) * 100 : 0;
 
                         return (
                           <React.Fragment key={idx}>
@@ -280,29 +279,36 @@ export default function Dashboard() {
                                   <span style={{ fontWeight: hasSubgroups ? '600' : 'normal' }}>{row.NomeOriginal}</span>
                                 </div>
                               </td>
-                              <td className={styles.value} style={{ fontWeight: hasSubgroups || row.IsSubtotal ? '600' : 'normal' }}>
+                              <td className={styles.valueCell} style={{ fontWeight: hasSubgroups || row.IsSubtotal ? '600' : 'normal' }}>
                                 {formatCurrency(displayValue)}
+                              </td>
+                              <td className={styles.percentCell}>
+                                {rowPct.toFixed(1).replace('.', ',')}%
                               </td>
                             </tr>
                             {hasSubgroups && (
                               <tr className={`${styles.subgroupsContainer} ${isExpanded ? styles.expanded : ''}`}>
-                                <td colSpan="2" style={{ padding: 0 }}>
+                                <td colSpan="3" style={{ padding: 0 }}>
                                   <div className={styles.subgroupsContent}>
                                     <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                                       <tbody>
                                         {row.Subgrupos.map((sub, sIdx) => {
                                           const subDisplayValue = row.IsNegative ? -sub.value : sub.value;
-                                          const pct = row.Valor !== 0 ? (sub.value / row.Valor) * 100 : 0;
+                                          const pctInsideGroup = row.Valor !== 0 ? (sub.value / row.Valor) * 100 : 0;
+                                          const subPctFatBruto = fatBruto !== 0 ? (Math.abs(sub.value) / fatBruto) * 100 : 0;
                                           return (
                                             <tr key={sIdx} className={styles.rowChild}>
                                               <td style={{ paddingLeft: '2.5rem' }}>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                                                   <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{sub.name}</span>
-                                                  <span className={styles.badge}>{pct.toFixed(1)}%</span>
+                                                  <span className={styles.badge}>{pctInsideGroup.toFixed(1)}%</span>
                                                 </div>
                                               </td>
-                                              <td className={styles.value} style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                                              <td className={styles.valueCell} style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
                                                 {formatCurrency(subDisplayValue)}
+                                              </td>
+                                              <td className={styles.percentCell}>
+                                                {subPctFatBruto.toFixed(1).replace('.', ',')}%
                                               </td>
                                             </tr>
                                           );
@@ -318,63 +324,6 @@ export default function Dashboard() {
                       })}
                     </tbody>
                   </table>
-                </div>
-              </div>
-
-              <div className={`glass-panel ${styles.chartContainer}`}>
-                <h2 className={styles.chartTitle}><Scissors size={20} /> Distribuição de Receita</h2>
-                <div style={{ height: '300px', width: '100%' }}>
-                  {pieData[0].value === 0 && pieData[1].value === 0 ? (
-                    <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)' }}>Sem dados para o período</div>
-                  ) : (
-                    <ResponsiveContainer>
-                      <PieChart>
-                        <Pie
-                          data={pieData}
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={60}
-                          outerRadius={80}
-                          paddingAngle={5}
-                          dataKey="value"
-                        >
-                          {pieData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <Tooltip 
-                          formatter={(value) => formatCurrency(value)}
-                          contentStyle={{ backgroundColor: 'var(--panel-bg)', borderColor: 'var(--panel-border)', borderRadius: '8px' }}
-                        />
-                        <Legend verticalAlign="bottom" height={36}/>
-                      </PieChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-              </div>
-
-              <div className={`glass-panel ${styles.chartContainer}`}>
-                <h2 className={styles.chartTitle}>Top Categorias / Serviços</h2>
-                <div className={styles.serviceList}>
-                  {topServices.length === 0 ? (
-                     <div style={{ color: 'var(--text-secondary)', textAlign: 'center', marginTop: '2rem' }}>Sem dados para o período</div>
-                  ) : (
-                    topServices.slice(0, 5).map((srv, idx) => {
-                      const maxVal = topServices[0].value;
-                      const pct = maxVal > 0 ? (srv.value / maxVal) * 100 : 0;
-                      return (
-                        <div key={idx}>
-                          <div className={styles.serviceItem}>
-                            <span className={styles.serviceName}>{srv.name}</span>
-                            <span className={styles.serviceVal}>{formatCurrency(srv.value)}</span>
-                          </div>
-                          <div className={styles.progressBar}>
-                            <div className={styles.progressFill} style={{ width: `${pct}%` }}></div>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
                 </div>
               </div>
             </section>
@@ -412,6 +361,35 @@ export default function Dashboard() {
 
         {activeTab === 'reports' && (
           <section style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+            <div className={`glass-panel ${styles.chartContainer} ${styles.fullWidth}`}>
+              <div style={{ display: 'flex', flexDirection: 'column', marginBottom: '1rem' }}>
+                <h2 className={styles.chartTitle} style={{ marginBottom: '0.25rem' }}>Faturamento Bruto por Tipo de Conta</h2>
+                <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                  {dateRange.start || dateRange.end 
+                    ? `Período: ${dateRange.start ? new Date(dateRange.start).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : 'Início'} até ${dateRange.end ? new Date(dateRange.end).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : 'Hoje'}` 
+                    : 'Todo o período'}
+                </span>
+              </div>
+              <div style={{ height: '400px', width: '100%' }}>
+                {faturamentoByContaData.length === 0 ? (
+                  <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)' }}>Sem dados para o período</div>
+                ) : (
+                  <ResponsiveContainer>
+                    <BarChart data={faturamentoByContaData} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" vertical={false} />
+                      <XAxis dataKey="name" stroke="var(--text-secondary)" angle={-45} textAnchor="end" height={80} />
+                      <YAxis stroke="var(--text-secondary)" tickFormatter={(val) => `R$ ${val/1000}k`} width={80} />
+                      <Tooltip 
+                        formatter={(value) => formatCurrency(value)}
+                        contentStyle={{ backgroundColor: 'var(--panel-bg)', borderColor: 'var(--panel-border)', borderRadius: '8px' }}
+                      />
+                      <Bar dataKey="value" fill="var(--accent-gold)" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </div>
+            </div>
+
             <div className={`glass-panel ${styles.chartContainer} ${styles.fullWidth}`}>
               <h2 className={styles.chartTitle}>Saídas por Classificação</h2>
               <div style={{ height: '400px', width: '100%' }}>
