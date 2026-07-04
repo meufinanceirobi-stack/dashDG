@@ -14,7 +14,11 @@ import {
   RefreshCw,
   LayoutDashboard,
   Wallet,
-  BarChart2
+  BarChart2,
+  ChevronDown,
+  ChevronRight,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import { 
   BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie, Legend, CartesianGrid 
@@ -38,6 +42,9 @@ export default function Dashboard() {
   // State for date range picker
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
 
+  // State for expandable rows in DRE
+  const [expandedRows, setExpandedRows] = useState({});
+
   const loadData = async (isRefresh = false) => {
     if (isRefresh) setIsRefreshing(true);
     try {
@@ -59,6 +66,25 @@ export default function Dashboard() {
     if (!rawData) return null;
     return processData(rawData, dateRange);
   }, [rawData, dateRange]);
+
+  useEffect(() => {
+    if (data && data.dreWaterfall) {
+      // Auto-expand the row with the highest absolute value that has subgroups
+      let maxVal = -1;
+      let maxIdx = -1;
+      data.dreWaterfall.forEach((row, idx) => {
+        if (row.Subgrupos && row.Subgrupos.length > 0) {
+          if (Math.abs(row.Valor) > maxVal) {
+            maxVal = Math.abs(row.Valor);
+            maxIdx = idx;
+          }
+        }
+      });
+      if (maxIdx !== -1) {
+        setExpandedRows({ [maxIdx]: true });
+      }
+    }
+  }, [data]);
 
   if (loading) {
     return (
@@ -88,6 +114,29 @@ export default function Dashboard() {
 
   const clearFilter = () => {
     setDateRange({ start: '', end: '' });
+  };
+
+  const toggleRow = (idx) => {
+    setExpandedRows(prev => ({ ...prev, [idx]: !prev[idx] }));
+  };
+
+  const toggleAllRows = () => {
+    const allExpanded = dreWaterfall.every((row, idx) => {
+      if (!row.Subgrupos || row.Subgrupos.length === 0) return true;
+      return expandedRows[idx];
+    });
+
+    if (allExpanded) {
+      setExpandedRows({});
+    } else {
+      const allOpen = {};
+      dreWaterfall.forEach((row, idx) => {
+        if (row.Subgrupos && row.Subgrupos.length > 0) {
+          allOpen[idx] = true;
+        }
+      });
+      setExpandedRows(allOpen);
+    }
   };
 
   return (
@@ -182,7 +231,19 @@ export default function Dashboard() {
 
             <section className={styles.mainGrid}>
               <div className={`glass-panel ${styles.chartContainer} ${styles.fullWidth}`}>
-                <h2 className={styles.chartTitle}>Demonstração do Resultado do Exercício (DRE)</h2>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                  <h2 className={styles.chartTitle} style={{ marginBottom: 0 }}>Demonstração do Resultado do Exercício (DRE)</h2>
+                  <button 
+                    onClick={toggleAllRows}
+                    style={{ background: 'transparent', color: 'var(--accent-gold)', border: '1px solid var(--accent-gold)', padding: '0.4rem 0.8rem', borderRadius: '6px', cursor: 'pointer', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+                  >
+                    {Object.keys(expandedRows).length > 0 ? (
+                      <><Minimize2 size={16} /> Recolher Todos</>
+                    ) : (
+                      <><Maximize2 size={16} /> Expandir Todos</>
+                    )}
+                  </button>
+                </div>
                 <div style={{ overflowX: 'auto' }}>
                   <table className={styles.waterfallTable}>
                     <thead>
@@ -193,18 +254,66 @@ export default function Dashboard() {
                     </thead>
                     <tbody>
                       {dreWaterfall.map((row, idx) => {
-                        let rowClass = '';
-                        if (row.IsSubtotal) rowClass = styles.rowSubtotal;
-                        else if (row.IsPositive && row.Valor > 0) rowClass = styles.rowPositive;
-                        else if (row.IsNegative && row.Valor > 0) rowClass = styles.rowNegative;
+                        let rowClass = styles.dreRow;
+                        if (row.IsSubtotal) rowClass = `${styles.dreRow} ${styles.rowSubtotal}`;
+                        else if (row.IsPositive && row.Valor > 0) rowClass = `${styles.dreRow} ${styles.rowPositive}`;
+                        else if (row.IsNegative && row.Valor > 0) rowClass = `${styles.dreRow} ${styles.rowNegative}`;
 
                         const displayValue = row.IsNegative && !row.IsSubtotal ? -row.Valor : row.Valor;
+                        const hasSubgroups = row.Subgrupos && row.Subgrupos.length > 0;
+                        const isExpanded = expandedRows[idx];
 
                         return (
-                          <tr key={idx} className={rowClass}>
-                            <td>{row.NomeOriginal}</td>
-                            <td className={styles.value}>{formatCurrency(displayValue)}</td>
-                          </tr>
+                          <React.Fragment key={idx}>
+                            <tr 
+                              className={rowClass} 
+                              onClick={() => hasSubgroups && toggleRow(idx)}
+                              style={{ cursor: hasSubgroups ? 'pointer' : 'default' }}
+                            >
+                              <td>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                  {hasSubgroups ? (
+                                    isExpanded ? <ChevronDown size={16} color="var(--accent-gold)" /> : <ChevronRight size={16} color="var(--accent-gold)" />
+                                  ) : (
+                                    <div style={{ width: '16px' }} />
+                                  )}
+                                  <span style={{ fontWeight: hasSubgroups ? '600' : 'normal' }}>{row.NomeOriginal}</span>
+                                </div>
+                              </td>
+                              <td className={styles.value} style={{ fontWeight: hasSubgroups || row.IsSubtotal ? '600' : 'normal' }}>
+                                {formatCurrency(displayValue)}
+                              </td>
+                            </tr>
+                            {hasSubgroups && (
+                              <tr className={`${styles.subgroupsContainer} ${isExpanded ? styles.expanded : ''}`}>
+                                <td colSpan="2" style={{ padding: 0 }}>
+                                  <div className={styles.subgroupsContent}>
+                                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                      <tbody>
+                                        {row.Subgrupos.map((sub, sIdx) => {
+                                          const subDisplayValue = row.IsNegative ? -sub.value : sub.value;
+                                          const pct = row.Valor !== 0 ? (sub.value / row.Valor) * 100 : 0;
+                                          return (
+                                            <tr key={sIdx} className={styles.rowChild}>
+                                              <td style={{ paddingLeft: '2.5rem' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                                  <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{sub.name}</span>
+                                                  <span className={styles.badge}>{pct.toFixed(1)}%</span>
+                                                </div>
+                                              </td>
+                                              <td className={styles.value} style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                                                {formatCurrency(subDisplayValue)}
+                                              </td>
+                                            </tr>
+                                          );
+                                        })}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
                         );
                       })}
                     </tbody>

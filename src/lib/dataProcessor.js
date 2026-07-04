@@ -85,6 +85,8 @@ export const processData = (rawData, dateRange = { start: null, end: null }) => 
 
   // Calculate Aggregations
   const aggregatedGroups = {};
+  const subgroupsByClassificacao = {};
+
   processedLancamentos.forEach(l => {
     // Track for Ranking
     if (!rankingContas[l.Conta]) rankingContas[l.Conta] = 0;
@@ -102,6 +104,11 @@ export const processData = (rawData, dateRange = { start: null, end: null }) => 
     const c = l.Classificação;
     if (!aggregatedGroups[c]) aggregatedGroups[c] = 0;
     aggregatedGroups[c] += l.ValorFloat;
+
+    if (!subgroupsByClassificacao[c]) subgroupsByClassificacao[c] = {};
+    const d = l.Detalhamento || "Outros";
+    if (!subgroupsByClassificacao[c][d]) subgroupsByClassificacao[c][d] = 0;
+    subgroupsByClassificacao[c][d] += l.ValorFloat;
   });
 
   // Calculate DRE Waterfall
@@ -125,6 +132,16 @@ export const processData = (rawData, dateRange = { start: null, end: null }) => 
       else if (isNegative) currentRunningTotal -= value;
     }
 
+    let subgroups = [];
+    if (!isSubtotal && !isEqual && subgroupsByClassificacao[cleanGroupName]) {
+      subgroups = Object.keys(subgroupsByClassificacao[cleanGroupName])
+        .map(det => ({
+          name: det,
+          value: subgroupsByClassificacao[cleanGroupName][det]
+        }))
+        .sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
+    }
+
     return {
       Ordem: parseInt(linha.Ordem || "0", 10),
       NomeGrupo: cleanGroupName,
@@ -132,7 +149,8 @@ export const processData = (rawData, dateRange = { start: null, end: null }) => 
       IsSubtotal: isSubtotal || isEqual,
       IsPositive: isPositive,
       IsNegative: isNegative,
-      Valor: value
+      Valor: value,
+      Subgrupos: subgroups
     };
   });
 

@@ -247,3 +247,46 @@
 :global(.spin) {
   animation: spin 1s linear infinite;
 }
+
+.dreRow {
+  transition: background-color 0.2s ease;
+}
+
+.dreRow:hover {
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+.subgroupsContent {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.3s ease-in-out;
+  background-color: rgba(0, 0, 0, 0.2);
+}
+
+.subgroupsContainer.expanded .subgroupsContent {
+  max-height: 2000px; /* Large enough to hold the rows */
+}
+
+.rowChild {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+  transition: background-color 0.2s ease;
+}
+
+.rowChild:hover {
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+.rowChild:last-child {
+  border-bottom: none;
+}
+
+.badge {
+  background: rgba(212, 175, 55, 0.15);
+  color: var(--accent-gold);
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid rgba(212, 175, 55, 0.3);
+}
+
