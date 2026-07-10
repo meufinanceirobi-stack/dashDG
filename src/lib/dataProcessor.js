@@ -47,18 +47,41 @@ export const processData = (rawData, dateRange = { start: null, end: null }) => 
   let servicosTotal = 0;
   const rankingContas = {};
 
+  const normalizeStr = (str) => {
+    if (!str) return "";
+    return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  };
+
   let processedLancamentos = lancamentosData.map(lancamento => {
-    const valor = parseMonetaryValue(lancamento.Valor);
+    const getVal = (possibleKeys) => {
+      const keys = Object.keys(lancamento);
+      for (const pk of possibleKeys) {
+        const normalizedPk = normalizeStr(pk);
+        const found = keys.find(k => normalizeStr(k) === normalizedPk);
+        if (found) {
+          const val = lancamento[found];
+          if (val !== undefined && val !== null && String(val).trim() !== "") {
+            return val;
+          }
+        }
+      }
+      return null;
+    };
+
+    const valorRaw = getVal(["Valor", "Valor(R$)", "Quantia"]) || lancamento.Valor;
+    const valor = parseMonetaryValue(valorRaw);
     
     // Parse DD/MM/YYYY to Date object from "Data"
-    const dataStr = lancamento["Data"] || "";
+    const dataStr = getVal(["Data", "Data do Lançamento"]) || lancamento["Data"] || "";
     const dateObj = parseDateFromBR(dataStr);
 
     return {
       ...lancamento,
       ValorFloat: valor,
-      Classificação: lancamento.Classificação || "Desconhecido",
-      Detalhamento: lancamento.Detalhamento || "Desconhecido",
+      Classificação: getVal(["Classificação", "Classificacao", "Grupo"]) || "Outros",
+      Categoria: getVal(["Categoria", "Subcategoria", "Sub-categoria"]) || "Outros",
+      Descrição: getVal(["Descrição", "Descricao", "Detalhamento", "Detalhe", "Item", "Serviço"]) || "Outros",
+      Detalhamento: getVal(["Descrição", "Descricao", "Detalhamento", "Detalhe", "Item", "Serviço"]) || "Outros",
       DateObj: dateObj
     };
   });
@@ -102,13 +125,18 @@ export const processData = (rawData, dateRange = { start: null, end: null }) => 
     }
 
     const c = l.Classificação;
+    const cat = l.Categoria || "Outros";
+    const desc = l.Descrição || "Outros";
+
     if (!aggregatedGroups[c]) aggregatedGroups[c] = 0;
     aggregatedGroups[c] += l.ValorFloat;
 
     if (!subgroupsByClassificacao[c]) subgroupsByClassificacao[c] = {};
-    const d = l.Detalhamento || "Outros";
-    if (!subgroupsByClassificacao[c][d]) subgroupsByClassificacao[c][d] = 0;
-    subgroupsByClassificacao[c][d] += l.ValorFloat;
+    if (!subgroupsByClassificacao[c][cat]) subgroupsByClassificacao[c][cat] = { total: 0, items: {} };
+    subgroupsByClassificacao[c][cat].total += l.ValorFloat;
+
+    if (!subgroupsByClassificacao[c][cat].items[desc]) subgroupsByClassificacao[c][cat].items[desc] = 0;
+    subgroupsByClassificacao[c][cat].items[desc] += l.ValorFloat;
   });
 
   // Calculate DRE Waterfall
@@ -135,9 +163,15 @@ export const processData = (rawData, dateRange = { start: null, end: null }) => 
     let subgroups = [];
     if (!isSubtotal && !isEqual && subgroupsByClassificacao[cleanGroupName]) {
       subgroups = Object.keys(subgroupsByClassificacao[cleanGroupName])
-        .map(det => ({
-          name: det,
-          value: subgroupsByClassificacao[cleanGroupName][det]
+        .map(cat => ({
+          name: cat,
+          value: subgroupsByClassificacao[cleanGroupName][cat].total,
+          items: Object.keys(subgroupsByClassificacao[cleanGroupName][cat].items)
+            .map(desc => ({
+              name: desc,
+              value: subgroupsByClassificacao[cleanGroupName][cat].items[desc]
+            }))
+            .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
         }))
         .sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
     }

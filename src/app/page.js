@@ -43,6 +43,7 @@ export default function Dashboard() {
 
   // State for expandable rows in DRE
   const [expandedRows, setExpandedRows] = useState({});
+  const [expandedSubRows, setExpandedSubRows] = useState({});
 
   const loadData = async (isRefresh = false) => {
     if (isRefresh) setIsRefreshing(true);
@@ -115,6 +116,11 @@ export default function Dashboard() {
     setExpandedRows(prev => ({ ...prev, [idx]: !prev[idx] }));
   };
 
+  const toggleSubRow = (idx, sIdx) => {
+    const key = `${idx}-${sIdx}`;
+    setExpandedSubRows(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
   const toggleAllRows = () => {
     const allExpanded = dreWaterfall.every((row, idx) => {
       if (!row.Subgrupos || row.Subgrupos.length === 0) return true;
@@ -123,14 +129,22 @@ export default function Dashboard() {
 
     if (allExpanded) {
       setExpandedRows({});
+      setExpandedSubRows({});
     } else {
       const allOpen = {};
+      const allSubOpen = {};
       dreWaterfall.forEach((row, idx) => {
         if (row.Subgrupos && row.Subgrupos.length > 0) {
           allOpen[idx] = true;
+          row.Subgrupos.forEach((sub, sIdx) => {
+            if (sub.items && sub.items.length > 0) {
+              allSubOpen[`${idx}-${sIdx}`] = true;
+            }
+          });
         }
       });
       setExpandedRows(allOpen);
+      setExpandedSubRows(allSubOpen);
     }
   };
 
@@ -250,6 +264,8 @@ export default function Dashboard() {
                     </thead>
                     <tbody>
                       {dreWaterfall.map((row, idx) => {
+                        if (row.Valor === 0) return null;
+                        
                         let rowClass = styles.dreRow;
                         if (row.IsSubtotal) rowClass = `${styles.dreRow} ${styles.rowSubtotal}`;
                         else if (row.IsPositive && row.Valor > 0) rowClass = `${styles.dreRow} ${styles.rowPositive}`;
@@ -293,24 +309,64 @@ export default function Dashboard() {
                                     <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                                       <tbody>
                                         {row.Subgrupos.map((sub, sIdx) => {
+                                          if (sub.value === 0) return null;
+                                          
                                           const subDisplayValue = row.IsNegative ? -sub.value : sub.value;
                                           const pctInsideGroup = row.Valor !== 0 ? (sub.value / row.Valor) * 100 : 0;
                                           const subPctFatBruto = fatBruto !== 0 ? (Math.abs(sub.value) / fatBruto) * 100 : 0;
+                                          
+                                          const hasItems = sub.items && sub.items.length > 0;
+                                          const isSubExpanded = expandedSubRows[`${idx}-${sIdx}`];
+
                                           return (
-                                            <tr key={sIdx} className={styles.rowChild}>
-                                              <td style={{ paddingLeft: '2.5rem' }}>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                                  <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{sub.name}</span>
-                                                  <span className={styles.badge}>{pctInsideGroup.toFixed(1)}%</span>
-                                                </div>
-                                              </td>
-                                              <td className={styles.valueCell} style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-                                                {formatCurrency(subDisplayValue)}
-                                              </td>
-                                              <td className={styles.percentCell}>
-                                                {subPctFatBruto.toFixed(1).replace('.', ',')}%
-                                              </td>
-                                            </tr>
+                                            <React.Fragment key={sIdx}>
+                                              <tr 
+                                                className={styles.rowChild}
+                                                onClick={() => hasItems && toggleSubRow(idx, sIdx)}
+                                                style={{ cursor: hasItems ? 'pointer' : 'default' }}
+                                              >
+                                                <td style={{ paddingLeft: '2.5rem' }}>
+                                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                                    {hasItems ? (
+                                                      isSubExpanded ? <ChevronDown size={14} color="var(--text-secondary)" /> : <ChevronRight size={14} color="var(--text-secondary)" />
+                                                    ) : (
+                                                      <div style={{ width: '14px' }} />
+                                                    )}
+                                                    <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{sub.name}</span>
+                                                    <span className={styles.badge}>{pctInsideGroup.toFixed(1)}%</span>
+                                                  </div>
+                                                </td>
+                                                <td className={styles.valueCell} style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                                                  {formatCurrency(subDisplayValue)}
+                                                </td>
+                                                <td className={styles.percentCell}>
+                                                  {subPctFatBruto.toFixed(1).replace('.', ',')}%
+                                                </td>
+                                              </tr>
+                                              {hasItems && isSubExpanded && sub.items.map((item, iIdx) => {
+                                                if (item.value === 0) return null;
+                                                
+                                                const itemDisplayValue = row.IsNegative ? -item.value : item.value;
+                                                const itemPctInsideSub = sub.value !== 0 ? (item.value / sub.value) * 100 : 0;
+                                                const itemPctFatBruto = fatBruto !== 0 ? (Math.abs(item.value) / fatBruto) * 100 : 0;
+                                                return (
+                                                  <tr key={`item-${iIdx}`} className={styles.rowChild}>
+                                                    <td style={{ paddingLeft: '4.5rem' }}>
+                                                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                                        <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', opacity: 0.8 }}>{item.name}</span>
+                                                        <span className={styles.badge} style={{ opacity: 0.7 }}>{itemPctInsideSub.toFixed(1)}%</span>
+                                                      </div>
+                                                    </td>
+                                                    <td className={styles.valueCell} style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', opacity: 0.8 }}>
+                                                      {formatCurrency(itemDisplayValue)}
+                                                    </td>
+                                                    <td className={styles.percentCell} style={{ fontSize: '0.85rem' }}>
+                                                      {itemPctFatBruto.toFixed(1).replace('.', ',')}%
+                                                    </td>
+                                                  </tr>
+                                                );
+                                              })}
+                                            </React.Fragment>
                                           );
                                         })}
                                       </tbody>
