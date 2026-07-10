@@ -82,6 +82,7 @@ export const processData = (rawData, dateRange = { start: null, end: null }) => 
       Categoria: getVal(["Categoria", "Subcategoria", "Sub-categoria"]) || "Outros",
       Descrição: getVal(["Descrição", "Descricao", "Detalhamento", "Detalhe", "Item", "Serviço"]) || "Outros",
       Detalhamento: getVal(["Descrição", "Descricao", "Detalhamento", "Detalhe", "Item", "Serviço"]) || "Outros",
+      Conta: getVal(["Conta", "Descrição", "Descricao", "Detalhamento", "Detalhe", "Item", "Serviço"]) || "Outros",
       DateObj: dateObj
     };
   });
